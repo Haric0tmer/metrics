@@ -1,0 +1,58 @@
+name: Java Report for BankApplication
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch: # Permet de lancer le workflow manuellement
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Security Check - No .class files
+        run: |
+          # On cherche des fichiers .class
+          CLASS_FILES=$(find . -name "*.class" | wc -l)
+          if [ "$CLASS_FILES" -gt 0 ]; then
+            echo "Error: Found $CLASS_FILES compiled .class files. Please remove them from the repo."
+            exit 1
+          fi
+
+      - name: Generate Java Report
+        run: |
+          # 1. Vérifier s'il y a des fichiers Java
+          JAVA_FILES=$(find . -name "*.java")
+          FILE_COUNT=$(echo "$JAVA_FILES" | grep -c "\.java$" || echo 0)
+
+          if [ "$FILE_COUNT" -eq 0 ]; then
+            echo "Error: No .java files found in the repository."
+            exit 1
+          fi
+
+          # 2. Préparer le fichier de rapport
+          echo "--- Java File Report ---" > java-file-report.txt
+          echo "Number of .java files: $FILE_COUNT" >> java-file-report.txt
+          
+          # Calcul du total des lignes
+          TOTAL_LINES=$(find . -name "*.java" -exec cat {} + | wc -l)
+          echo "Total lines of code: $TOTAL_LINES" >> java-file-report.txt
+          echo "" >> java-file-report.txt
+          
+          # 3. Breakdown par fichier
+          echo "Per-file breakdown (path - line_count):" >> java-file-report.txt
+          find . -name "*.java" -exec wc -l {} + | sed '$d' | awk '{print $2 " - " $1}' >> java-file-report.txt
+          
+          # Afficher le rapport dans les logs pour debug
+          cat java-file-report.txt
+
+      - name: Upload Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-report
+          path: java-file-report.txt
